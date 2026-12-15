@@ -3,9 +3,9 @@ on:
   workflow_dispatch:
     inputs:
       image:
-        description: 'postgres:18.7'
+        description: 'nginx:1.30.9'
         required: true
-        default: 'postgres:18.7'
+        default: 'nginx:1.30.9'
       platform:
         required: true
         default: 'linux/amd64'
@@ -18,9 +18,9 @@ jobs:
       - name: Pull and save
         run: |
           docker pull --platform ${{ inputs.platform }} ${{ inputs.image }}
-          docker save -o postgresql_18.7.tar ${{ inputs.image }}
+          docker save -o nginx_1.30.9.tar ${{ inputs.image }}
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: postgresql_18.7_tar
-          path: postgresql_18.7.tar
+          name: nginx_1.30.9_tar
+          path: nginx_1.30.9.tar
