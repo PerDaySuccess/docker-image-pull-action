@@ -3,9 +3,9 @@ on:
   workflow_dispatch:
     inputs:
       image:
-        description: 'nginx:1.30.9'
+        description: 'ghcr.io/ggml-org/llama.cpp:server-cuda13'
         required: true
-        default: 'nginx:1.30.9'
+        default: 'ghcr.io/ggml-org/llama.cpp:server-cuda13'
       platform:
         required: true
         default: 'linux/amd64'
@@ -18,9 +18,9 @@ jobs:
       - name: Pull and save
         run: |
           docker pull --platform ${{ inputs.platform }} ${{ inputs.image }}
-          docker save -o nginx_1.30.9.tar ${{ inputs.image }}
+          docker save -o ggcr-io_ggml-org_llama.cpp_server-cuda13.tar ${{ inputs.image }}
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: nginx_1.30.9_tar
-          path: nginx_1.30.9.tar
+          name: ggcr-io_ggml-org_llama.cpp_server-cuda13_tar
+          path: ggcr-io_ggml-org_llama.cpp_server-cuda13.tar
