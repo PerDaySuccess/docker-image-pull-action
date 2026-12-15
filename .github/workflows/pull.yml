@@ -6,6 +6,10 @@ on:
         description: 'postgres:18.7'
         required: true
         default: 'postgres:18.7'
+      platform:
+        required: true
+        default: 'linux/amd64'
+        description: '如 linux/amd64 或 linux/arm64'
 
 jobs:
   pull:
@@ -13,7 +17,7 @@ jobs:
     steps:
       - name: Pull and save
         run: |
-          docker pull ${{ inputs.image }}
+          docker pull --platform ${{ inputs.platform }} ${{ inputs.image }}
           docker save -o postgresql_18.7.tar ${{ inputs.image }}
       - name: Upload artifact
         uses: actions/upload-artifact@v4
