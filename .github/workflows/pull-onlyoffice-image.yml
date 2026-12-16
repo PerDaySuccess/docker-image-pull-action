@@ -1,0 +1,26 @@
+name: pull-onlyoffice-image
+on:
+  workflow_dispatch:
+    inputs:
+      image:
+        description: 'onlyoffice image'
+        required: true
+        default: 'onlyoffice/documentserver:10.0.0'
+      platform:
+        required: true
+        default: 'linux/amd64'
+        description: '如 linux/amd64 或 linux/arm64'
+
+jobs:
+  pull:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Pull and save
+        run: |
+          docker pull --platform ${{ inputs.platform }} ${{ inputs.image }}
+          docker save -o onlyoffice_documentserver_10.0.0.tar ${{ inputs.image }}
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: onlyoffice_documentserver_10.0.0_tar
+          path: onlyoffice_documentserver_10.0.0.tar
