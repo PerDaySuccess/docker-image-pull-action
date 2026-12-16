@@ -1,4 +1,4 @@
-name: pull-image
+name: pull-llama.cpp-image
 on:
   workflow_dispatch:
     inputs:
