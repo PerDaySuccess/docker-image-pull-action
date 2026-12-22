@@ -29,7 +29,8 @@ RUN uv sync --frozen --no-dev \
     && uv pip install --python /opt/sag2/.venv/bin/python \
        transformers==4.57.3 safetensors==0.5.3 fastapi==0.115.12 uvicorn==0.34.2
 
-RUN /opt/sag2/.venv/bin/python -c "from huggingface_hub import snapshot_download; snapshot_download('Qwen/Qwen3-Reranker-0.6B', revision='${RERANKER_REVISION}', local_dir='/opt/models/qwen3-reranker-0.6b')"
+# Override offline flags only for the build-time model download; runtime stays offline.
+RUN HF_HUB_OFFLINE=0 TRANSFORMERS_OFFLINE=0 /opt/sag2/.venv/bin/python -c "from huggingface_hub import snapshot_download; snapshot_download('Qwen/Qwen3-Reranker-0.6B', revision='${RERANKER_REVISION}', local_dir='/opt/models/qwen3-reranker-0.6b')"
 
 WORKDIR /opt/sag2-api
 COPY app/ /opt/sag2-api/
