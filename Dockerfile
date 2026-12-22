@@ -27,7 +27,7 @@ RUN uv sync --frozen --no-dev \
     && uv pip install --python /opt/sag2/.venv/bin/python \
        --index-url https://download.pytorch.org/whl/cpu torch==2.6.0 \
     && uv pip install --python /opt/sag2/.venv/bin/python \
-       transformers==4.51.3 safetensors==0.5.3 fastapi==0.115.12 uvicorn==0.34.2
+       transformers==4.57.3 safetensors==0.5.3 fastapi==0.115.12 uvicorn==0.34.2
 
 RUN /opt/sag2/.venv/bin/python -c "from huggingface_hub import snapshot_download; snapshot_download('Qwen/Qwen3-Reranker-0.6B', revision='${RERANKER_REVISION}', local_dir='/opt/models/qwen3-reranker-0.6b')"
 
