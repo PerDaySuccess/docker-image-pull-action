@@ -1,0 +1,23 @@
+services:
+  sag2:
+    image: sag2-http-api:latest
+    container_name: sag2-http-api
+    restart: unless-stopped
+    ports:
+      - "${SAG2_PORT:-8080}:8080"
+    environment:
+      API_KEY: ${SAG2_API_KEY:-}
+      DATA_DIR: /data
+      RERANKER_DEVICE: ${RERANKER_DEVICE:-cpu}
+      RERANKER_BATCH_SIZE: ${RERANKER_BATCH_SIZE:-4}
+    volumes:
+      - sag2-data:/data
+    healthcheck:
+      test: ["CMD", "/opt/sag2/.venv/bin/python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/api/v1/health', timeout=5)"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 180s
+
+volumes:
+  sag2-data:
