@@ -40,6 +40,8 @@ RUN useradd --create-home --uid 10001 sag2 \
     && mkdir -p /data \
     && chown -R sag2:sag2 /data
 USER sag2
+# Compile the SQLite extension into the runtime user's cache, not root's cache.
+RUN /opt/sag2/.venv/bin/python -c "import sys,sqlite3; sys.path.insert(0,'/opt/sag2/scripts'); from sag2_rank import load_rank_extension; db=sqlite3.connect(':memory:'); load_rank_extension(db); print('Runtime-user SAG2 extension OK')"
 
 EXPOSE 8080
 VOLUME ["/data"]
