@@ -34,23 +34,53 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
-      - name: Verify image and HTTP service startup
+      - name: Verify image and full HTTP CRUD/search lifecycle
+        shell: bash
         run: |
+          set -euo pipefail
           docker load -i /tmp/sag2-http-api-amd64.tar
           docker run -d --name sag2-smoke -p 18080:8080 sag2-http-api:latest
+          cleanup() { docker logs sag2-smoke || true; docker rm -f sag2-smoke || true; }
+          trap cleanup EXIT
           for i in $(seq 1 90); do
-            if curl --fail http://127.0.0.1:18080/api/v1/health; then break; fi
+            if curl --silent --fail http://127.0.0.1:18080/api/v1/health >/tmp/health.json; then break; fi
             sleep 10
           done
-          curl --fail http://127.0.0.1:18080/api/v1/health
-          curl --fail -X POST http://127.0.0.1:18080/api/v1/knowledge \
-            -H 'Content-Type: application/json' \
-            -d '{"title":"SAG2 smoke test","text":"SAG2 HTTP API indexing and retrieval smoke test content."}'
-          curl --fail -X POST http://127.0.0.1:18080/api/v1/search \
-            -H 'Content-Type: application/json' \
-            -d '{"query":"SAG2 HTTP API indexing retrieval","max_hops":0}'
-          docker logs sag2-smoke
-          docker rm -f sag2-smoke
+          cat /tmp/health.json
+          python - <<'PY'
+          import json, time, urllib.error, urllib.request
+          base = "http://127.0.0.1:18080"
+          def request(method, path, body=None):
+              data = None if body is None else json.dumps(body).encode()
+              req = urllib.request.Request(base + path, data=data, method=method,
+                  headers={"Content-Type": "application/json"})
+              with urllib.request.urlopen(req, timeout=120) as response:
+                  raw = response.read()
+                  return json.loads(raw) if raw else None
+          created = request("POST", "/api/v1/knowledge", {
+              "title": "SAG2 HTTP integration test",
+              "text": "Unique test phrase copper-otter-731 confirms the first indexed version.",
+              "source": "github-actions",
+              "metadata": {"test": True}
+          })
+          item_id = created["id"]
+          updated = request("PUT", f"/api/v1/knowledge/{item_id}", {
+              "text": "Unique test phrase silver-heron-842 confirms the updated indexed version."
+          })
+          assert "silver-heron-842" in updated["text"]
+          found = request("POST", "/api/v1/search", {
+              "query": "silver-heron-842 updated indexed version",
+              "candidate_k": 20, "seed_k": 5, "max_hops": 0
+          })
+          assert any(row["knowledge_id"] == item_id for row in found["results"]), found
+          request("DELETE", f"/api/v1/knowledge/{item_id}")
+          try:
+              request("GET", f"/api/v1/knowledge/{item_id}")
+              raise AssertionError("deleted knowledge still exists")
+          except urllib.error.HTTPError as exc:
+              assert exc.code == 404
+          print("HTTP create/update/search/delete integration test passed")
+          PY
 
       - name: Upload offline Docker image archive
         uses: actions/upload-artifact@v4
