@@ -11,7 +11,13 @@ services:
       # Force CUDA on DGX Spark: fail visibly instead of silently falling back to CPU.
       RERANKER_DEVICE: ${RERANKER_DEVICE:-cuda}
       RERANKER_BATCH_SIZE: ${RERANKER_BATCH_SIZE:-4}
-    gpus: all
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
     volumes:
       - sag2-data:/data
     healthcheck:
