@@ -59,3 +59,16 @@ curl -X POST http://localhost:8080/api/v1/search \
 - SAG2 是文本词法检索，不替代现有 Elasticsearch 向量检索。
 - 修改/删除后从持久化知识表重建 SAG2 索引，确保旧 chunk 不残留；后续可再优化为增量更新。
 - GitHub Actions 构建完成后会执行真实 HTTP 健康检查、知识写入和检索冒烟测试。测试不通过不会上传 artifact。
+
+
+## Spring Boot / Java 调用
+
+示例客户端位于 `examples/java/Sag2Client.java`，使用 Spring 的 `RestClient`。在应用配置中设置：
+
+```yaml
+sag2:
+  base-url: http://你的SAG2服务器地址:8080
+  api-key: ""
+```
+
+上传知识时，将现有 Tika/POI 解析结果映射为 `KnowledgeRequest(title, text, source, metadata)` 调用 `create`；修改、删除分别调用 `update`、`delete`；检索调用 `search`。生产环境建议配置 `sag2.api-key`，并限制服务端口仅允许业务服务器访问。
