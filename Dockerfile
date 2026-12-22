@@ -25,7 +25,7 @@ RUN git clone --depth 1 --branch ${SAG2_REF} ${SAG2_REPOSITORY} /opt/SAG-Benchma
 WORKDIR /opt/sag2
 RUN uv sync --frozen --no-dev \
     && uv pip install --python /opt/sag2/.venv/bin/python \
-       --index-url https://download.pytorch.org/whl/cpu torch==2.6.0 \
+       --extra-index-url https://download.pytorch.org/whl/cpu torch==2.6.0+cpu \
     && uv pip install --python /opt/sag2/.venv/bin/python \
        transformers==4.57.3 safetensors==0.5.3 fastapi==0.115.12 uvicorn==0.34.2
 
