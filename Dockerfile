@@ -19,8 +19,11 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /opt
-RUN git clone --depth 1 --branch ${SAG2_REF} ${SAG2_REPOSITORY} /opt/SAG-Benchmark \
-    && cp -a /opt/SAG-Benchmark/sag2 /opt/sag2
+RUN git clone --depth 1 --filter=blob:none --sparse --branch ${SAG2_REF} ${SAG2_REPOSITORY} /opt/SAG-Benchmark \
+    && git -C /opt/SAG-Benchmark sparse-checkout set sag2/pyproject.toml sag2/uv.lock sag2/README.md sag2/scripts \
+    && mkdir -p /opt/sag2 \
+    && cp -a /opt/SAG-Benchmark/sag2/scripts /opt/sag2/ \
+    && cp /opt/SAG-Benchmark/sag2/pyproject.toml /opt/SAG-Benchmark/sag2/uv.lock /opt/SAG-Benchmark/sag2/README.md /opt/sag2/
 
 WORKDIR /opt/sag2
 RUN uv sync --frozen --no-dev \
