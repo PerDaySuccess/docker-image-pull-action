@@ -95,6 +95,17 @@ class KnowledgeStore:
             "created_at": row["created_at"], "updated_at": row["updated_at"],
         }
 
+    def restore(self, item: dict) -> None:
+        """Restore a previously read record after an index rebuild failure."""
+        with self.lock, self.db:
+            self.db.execute(
+                "INSERT OR REPLACE INTO knowledge(id,title,text,source,metadata,created_at,updated_at) "
+                "VALUES(?,?,?,?,?,?,?)",
+                (item["id"], item["title"], item["text"], item["source"],
+                 json.dumps(item["metadata"], ensure_ascii=False),
+                 item["created_at"], item["updated_at"]),
+            )
+
     def close(self) -> None:
         with self.lock:
             self.db.close()
