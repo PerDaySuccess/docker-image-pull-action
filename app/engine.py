@@ -67,7 +67,10 @@ class Sag2Engine:
 
     async def rebuild(self, documents: list[dict]) -> None:
         async with self.lock:
-            self.index = await asyncio.to_thread(self._build_index, documents)
+            # CorpusIndex owns a sqlite3 connection with SQLite's default
+            # check_same_thread=True. Build it on the event-loop thread because
+            # search_sag2 also accesses that connection on this thread.
+            self.index = self._build_index(documents)
             self.ready = True
 
     async def search(self, query: str, documents: list[dict], candidate_k: int = 100,
