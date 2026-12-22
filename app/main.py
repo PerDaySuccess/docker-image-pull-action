@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 import os
 import uuid
 from contextlib import asynccontextmanager
@@ -181,4 +182,5 @@ async def search(payload: SearchInput, request: Request,
                 payload.max_hops, payload.expansion_term_limit,
             )
         except Exception as exc:
-            raise HTTPException(status_code=500, detail=f"SAG2 search failed: {exc}") from exc
+            logging.exception("SAG2 search failed")
+            raise HTTPException(status_code=500, detail=f"SAG2 search failed: {type(exc).__name__}: {exc}") from exc
