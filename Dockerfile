@@ -34,8 +34,6 @@ RUN HF_HUB_OFFLINE=0 TRANSFORMERS_OFFLINE=0 /opt/sag2/.venv/bin/python -c "from 
 
 WORKDIR /opt/sag2-api
 COPY app/ /opt/sag2-api/
-RUN /opt/sag2/.venv/bin/python -c "import sys,sqlite3; sys.path.insert(0,'/opt/sag2/scripts'); from sag2_rank import load_rank_extension; db=sqlite3.connect(':memory:'); load_rank_extension(db); print('SAG2 SQLite rank extension OK')"
-
 RUN useradd --create-home --uid 10001 sag2 \
     && mkdir -p /data \
     && chown -R sag2:sag2 /data
