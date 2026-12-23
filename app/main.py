@@ -186,11 +186,34 @@ async def delete_knowledge_by_source(source: str, request: Request,
             # remain searchable through stale chunks.
             await engine.rebuild(store.all_for_index())
         except Exception as exc:
+            logging.exception(
+                "SAG2 index rebuild failed after deleting source=%r; restoring knowledge records",
+                source,
+            )
             for item in deleted:
                 store.restore(item)
+
+            # The failed rebuild may have closed or replaced the previous index.
+            # Rebuild again from the restored SQLite records to bring the FTS
+            # index back in sync with the database.
+            try:
+                await engine.rebuild(store.all_for_index())
+            except Exception:
+                logging.exception(
+                    "SAG2 index recovery rebuild failed after restoring source=%r",
+                    source,
+                )
+                raise HTTPException(
+                    status_code=500,
+                    detail=(
+                        "Index rebuild failed; knowledge was restored, but index "
+                        "recovery also failed. Check service logs."
+                    ),
+                ) from exc
+
             raise HTTPException(
                 status_code=500,
-                detail="Index rebuild failed; deleted knowledge was restored",
+                detail="Index rebuild failed; deleted knowledge was restored and the index was recovered",
             ) from exc
         return {"source": source, "deleted_count": len(deleted)}
 
