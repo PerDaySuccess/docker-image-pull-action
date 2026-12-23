@@ -2,8 +2,10 @@ name: Build SAG2 offline DGX Spark ARM64 GPU image
 
 on:
   workflow_dispatch:
+  pull_request:
+    branches: [main]
   push:
-    branches: [main, feature/sag2-dgx-spark-gpu]
+    branches: [main]
     paths:
       - "app/**"
       - "Dockerfile.dgx-spark"
@@ -102,7 +104,39 @@ jobs:
               raise AssertionError("deleted knowledge still exists")
           except urllib.error.HTTPError as exc:
               assert exc.code == 404
-          print("DGX Spark ARM64 HTTP create/update/search/delete integration test passed")
+          # Verify that all chunks sharing one source are deleted together.
+          batch = request("POST", "/api/v1/knowledge/batch", {
+              "items": [
+                  {
+                      "title": "Source deletion test A",
+                      "text": "Unique source deletion phrase amber-lynx-551 first chunk.",
+                      "source": "source-delete-test-991",
+                      "metadata": {"test": True}
+                  },
+                  {
+                      "title": "Source deletion test B",
+                      "text": "Unique source deletion phrase violet-fox-662 second chunk.",
+                      "source": "source-delete-test-991",
+                      "metadata": {"test": True}
+                  }
+              ]
+          })
+          source_ids = [item["id"] for item in batch["items"]]
+          assert len(source_ids) == 2 and source_ids[0] != source_ids[1]
+          deleted = request("DELETE", "/api/v1/knowledge/by-source/source-delete-test-991")
+          assert deleted == {"source": "source-delete-test-991", "deleted_count": 2}, deleted
+          for source_id in source_ids:
+              try:
+                  request("GET", "/api/v1/knowledge/" + source_id)
+                  raise AssertionError("source-deleted knowledge still exists: " + source_id)
+              except urllib.error.HTTPError as exc:
+                  assert exc.code == 404
+          stale = request("POST", "/api/v1/search", {
+              "query": "amber-lynx-551 violet-fox-662 source deletion",
+              "candidate_k": 20, "seed_k": 5, "max_hops": 0
+          })
+          assert not any(row.get("knowledge_id") in source_ids for row in stale["results"]), stale
+          print("DGX Spark ARM64 HTTP CRUD/search and delete-by-source integration tests passed")
           PY
 
       - name: Upload offline DGX Spark Docker archive
