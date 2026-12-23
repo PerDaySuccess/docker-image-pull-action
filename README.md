@@ -1,6 +1,6 @@
 # SAG2 HTTP Knowledge Service (DGX Spark ARM64)
 
-该仓库通过 GitHub Actions 在云端构建 `linux/amd64` Docker 镜像并导出 TAR。构建不依赖你的公司电脑安装 Docker Desktop。
+该仓库通过 GitHub Actions 在云端构建适用于 NVIDIA DGX Spark 的 `linux/arm64` CUDA Docker 镜像并导出 TAR。构建不依赖你的公司电脑安装 Docker Desktop。
 
 ## HTTP API
 
