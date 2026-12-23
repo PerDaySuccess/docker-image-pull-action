@@ -9,7 +9,8 @@
 - `GET /api/v1/knowledge`：分页列表
 - `GET /api/v1/knowledge/{id}`：读取知识
 - `PUT /api/v1/knowledge/{id}`：修改知识
-- `DELETE /api/v1/knowledge/{id}`：删除知识
+- `DELETE /api/v1/knowledge/{id}`：按知识 ID 删除单条知识
+- `DELETE /api/v1/knowledge/by-source/{source}`：按 source 批量删除同一文档的所有知识片段
 - `POST /api/v1/search`：SAG2 多跳检索
 - `GET /api/v1/health`：健康状态
 
@@ -17,7 +18,7 @@ Java 端负责解析 PDF/Word/Excel/PPT 等文件，将解析后的文本、标�
 
 ## 构建镜像
 
-GitHub 仓库切换到 `feature/sag2-http-api` 分支，进入 Actions，运行 **Build SAG2 offline AMD64 image**。成功后下载 artifact `sag2-http-api-linux-amd64`，解压得到 Docker TAR。
+GitHub 仓库切换到 `feature/delete-knowledge-by-source` 分支，进入 Actions，运行 **Build SAG2 offline AMD64 image**。成功后下载 artifact `sag2-http-api-linux-amd64`，解压得到 Docker TAR。
 
 ## 内网部署
 
@@ -42,6 +43,18 @@ docker compose logs -f sag2
 curl -X POST http://localhost:8080/api/v1/knowledge \
   -H 'Content-Type: application/json' \
   -d '{"title":"布隆迪法郎汇率","text":"1 BIF = ... CNY","source":"exchange-rate.xlsx","metadata":{"domain":"FX","currency":"BIF"}}'
+```
+
+按文档 ID 删除全部知识片段（Java 上传时将文档 ID 放在 source 字段）：
+
+```bash
+curl -X DELETE http://localhost:8080/api/v1/knowledge/by-source/10001
+```
+
+响应示例：
+
+```json
+{"source":"10001","deleted_count":12}
 ```
 
 检索：
