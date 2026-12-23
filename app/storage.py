@@ -33,6 +33,7 @@ class KnowledgeStore:
             )
         """)
         self.db.execute("CREATE INDEX IF NOT EXISTS knowledge_updated ON knowledge(updated_at)")
+        self.db.execute("CREATE INDEX IF NOT EXISTS knowledge_source ON knowledge(source)")
         self.db.commit()
 
     def create(self, item_id: str, title: str, content: str, source: str | None,
@@ -68,6 +69,16 @@ class KnowledgeStore:
         with self.lock, self.db:
             cur = self.db.execute("DELETE FROM knowledge WHERE id=?", (item_id,))
             return cur.rowcount > 0
+
+    def delete_by_source(self, source: str) -> list[dict]:
+        """Delete and return every knowledge record whose source exactly matches."""
+        with self.lock, self.db:
+            rows = self.db.execute(
+                "SELECT * FROM knowledge WHERE source=? ORDER BY id", (source,)
+            ).fetchall()
+            if rows:
+                self.db.execute("DELETE FROM knowledge WHERE source=?", (source,))
+        return [self._decode(row) for row in rows]
 
     def get(self, item_id: str) -> dict | None:
         with self.lock:
