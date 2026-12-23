@@ -1,0 +1,114 @@
+name: Build SAG2 offline DGX Spark ARM64 GPU image
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, feature/sag2-dgx-spark-gpu]
+    paths:
+      - "app/**"
+      - "Dockerfile.dgx-spark"
+      - "docker-compose.dgx-spark.yml"
+      - ".github/workflows/build-sag2-dgx-spark.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build-arm64:
+    # Native ARM64 avoids QEMU and produces a genuine aarch64 image.
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 360
+    steps:
+      - name: Checkout service repository
+        uses: actions/checkout@v4
+
+      - name: Free runner disk space
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/share/boost || true
+          docker system prune --all --force || true
+          df -h /
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build DGX Spark ARM64 GPU image and export Docker archive
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: Dockerfile.dgx-spark
+          platforms: linux/arm64
+          tags: sag2-http-api:dgx-spark
+          outputs: type=docker,dest=/tmp/sag2-http-api-dgx-spark-arm64.tar
+          pull: true
+
+      - name: Verify image architecture and CUDA-enabled PyTorch
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker load -i /tmp/sag2-http-api-dgx-spark-arm64.tar
+          docker image inspect sag2-http-api:dgx-spark --format '{{.Architecture}}'
+          test "$(docker image inspect sag2-http-api:dgx-spark --format '{{.Architecture}}')" = "arm64"
+          docker run --rm --entrypoint /opt/sag2/.venv/bin/python sag2-http-api:dgx-spark -c "import torch; print(torch.__version__, torch.version.cuda, torch.cuda.get_arch_list()); assert torch.version.cuda is not None; assert 'sm_120' in torch.cuda.get_arch_list()"
+
+      - name: Verify HTTP CRUD and SAG2 search lifecycle (CPU fallback on CI)
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker run -d --name sag2-smoke -e RERANKER_DEVICE=cpu -p 18080:8080 sag2-http-api:dgx-spark
+          cleanup() { docker logs sag2-smoke || true; docker rm -f sag2-smoke || true; }
+          trap cleanup EXIT
+          ready=0
+          for i in $(seq 1 90); do
+            if curl --silent --fail http://127.0.0.1:18080/api/v1/health >/tmp/health.json; then ready=1; break; fi
+            sleep 10
+          done
+          test "$ready" = "1"
+          cat /tmp/health.json
+          python - <<'PY'
+          import json, urllib.error, urllib.request
+          base = "http://127.0.0.1:18080"
+          def request(method, path, body=None):
+              data = None if body is None else json.dumps(body).encode()
+              req = urllib.request.Request(base + path, data=data, method=method,
+                  headers={"Content-Type": "application/json"})
+              try:
+                  with urllib.request.urlopen(req, timeout=120) as response:
+                      raw = response.read()
+                      return json.loads(raw) if raw else None
+              except urllib.error.HTTPError as exc:
+                  print("HTTP {} for {} {}: {}".format(exc.code, method, path, exc.read().decode("utf-8", errors="replace")))
+                  raise
+          created = request("POST", "/api/v1/knowledge", {
+              "title": "SAG2 DGX Spark integration test",
+              "text": "Unique test phrase amber-panda-391 confirms the first indexed version.",
+              "source": "github-actions",
+              "metadata": {"test": True}
+          })
+          item_id = created["id"]
+          updated = request("PUT", f"/api/v1/knowledge/{item_id}", {
+              "text": "Unique test phrase violet-lynx-582 confirms the updated indexed version."
+          })
+          assert "violet-lynx-582" in updated["text"]
+          found = request("POST", "/api/v1/search", {
+              "query": "violet-lynx-582 updated indexed version",
+              "candidate_k": 20, "seed_k": 5, "max_hops": 0
+          })
+          assert any(row["knowledge_id"] == item_id for row in found["results"]), found
+          request("DELETE", f"/api/v1/knowledge/{item_id}")
+          try:
+              request("GET", f"/api/v1/knowledge/{item_id}")
+              raise AssertionError("deleted knowledge still exists")
+          except urllib.error.HTTPError as exc:
+              assert exc.code == 404
+          print("DGX Spark ARM64 HTTP create/update/search/delete integration test passed")
+          PY
+
+      - name: Upload offline DGX Spark Docker archive
+        uses: actions/upload-artifact@v4
+        with:
+          name: sag2-http-api-dgx-spark-linux-arm64
+          path: /tmp/sag2-http-api-dgx-spark-arm64.tar
+          compression-level: 0
+          retention-days: 14
