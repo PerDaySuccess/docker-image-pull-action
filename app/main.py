@@ -171,6 +171,30 @@ async def delete_knowledge(knowledge_id: str, request: Request,
         return Response(status_code=204)
 
 
+@app.delete("/api/v1/knowledge/by-source/{source}")
+async def delete_knowledge_by_source(source: str, request: Request,
+                                     _: None = Depends(verify_api_key)):
+    """Delete all knowledge records belonging to the exact source value."""
+    store: KnowledgeStore = request.app.state.store
+    engine: Sag2Engine = request.app.state.engine
+    async with request.app.state.api_lock:
+        deleted = store.delete_by_source(source)
+        if not deleted:
+            return {"source": source, "deleted_count": 0}
+        try:
+            # Rebuild the complete FTS index so deleted source records cannot
+            # remain searchable through stale chunks.
+            await engine.rebuild(store.all_for_index())
+        except Exception as exc:
+            for item in deleted:
+                store.restore(item)
+            raise HTTPException(
+                status_code=500,
+                detail="Index rebuild failed; deleted knowledge was restored",
+            ) from exc
+        return {"source": source, "deleted_count": len(deleted)}
+
+
 @app.post("/api/v1/search")
 async def search(payload: SearchInput, request: Request,
                  _: None = Depends(verify_api_key)):
