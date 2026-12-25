@@ -1,4 +1,4 @@
-name: Pull PaddleX PaddleX 3.7 CPU ARM64 image
+name: Build PaddleX 3.8 CPU ARM64 image
 
 on:
   workflow_dispatch:
@@ -7,30 +7,33 @@ permissions:
   contents: read
 
 jobs:
-  pull-and-export:
-    name: Pull ARM64 image and export Docker archive
-    runs-on: ubuntu-24.04
+  build-and-export:
+    name: Build native ARM64 image and export Docker archive
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 180
     steps:
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
+      - name: Checkout repository
+        uses: actions/checkout@v4
 
-      - name: Pull linux/arm64/v8 image
+      - name: Build PaddleX ARM64 CPU image
         shell: bash
         run: |
           set -euo pipefail
-          IMAGE="paddlex/paddlex:3.7-cpu"
-          docker pull --platform linux/arm64/v8 "$IMAGE"
+          IMAGE="paddlex:3.8.0-cpu-arm64"
+          docker build --pull -f Dockerfile.paddlex-arm64 -t "$IMAGE" .
           docker image inspect "$IMAGE" --format 'Image={{.RepoTags}} Architecture={{.Architecture}} OS={{.Os}}'
           test "$(docker image inspect "$IMAGE" --format '{{.Architecture}}')" = "arm64"
-          docker save "$IMAGE" -o /tmp/paddlex-paddlex_3.7-cpu_linux-arm64-v8.tar
-          ls -lh /tmp/paddlex-paddlex_3.7-cpu_linux-arm64-v8.tar
-          sha256sum /tmp/paddlex-paddlex_3.7-cpu_linux-arm64-v8.tar
+          docker run --rm "$IMAGE" python -c "import platform, paddle, paddlex; print('machine=', platform.machine()); print('paddle=', paddle.__version__); print('paddlex_import=OK')"
+          docker run --rm "$IMAGE" paddlex --help >/tmp/paddlex-help.txt
+          head -n 30 /tmp/paddlex-help.txt
+          docker save "$IMAGE" -o /tmp/paddlex-3.8.0-cpu_linux-arm64-v8.tar
+          ls -lh /tmp/paddlex-3.8.0-cpu_linux-arm64-v8.tar
+          sha256sum /tmp/paddlex-3.8.0-cpu_linux-arm64-v8.tar
 
       - name: Upload Docker image archive
         uses: actions/upload-artifact@v4
         with:
-          name: paddlex-paddlex-3.7-cpu-linux-arm64-v8
-          path: /tmp/paddlex-paddlex_3.7-cpu_linux-arm64-v8.tar
+          name: paddlex-3.8.0-cpu-linux-arm64-v8
+          path: /tmp/paddlex-3.8.0-cpu_linux-arm64-v8.tar
           compression-level: 0
           retention-days: 14
