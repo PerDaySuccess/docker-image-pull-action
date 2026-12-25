@@ -1,0 +1,18 @@
+FROM python:3.10-slim-bookworm
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    libgomp1 libglib2.0-0 libgl1 libsm6 libxext6 libxrender1 \
+    && rm -rf /var/lib/apt/lists/*
+
+# PaddlePaddle 3.2.2 publishes a Linux aarch64 wheel for CPython 3.10.
+RUN python -m pip install --upgrade pip setuptools wheel \
+    && python -m pip install "paddlepaddle==3.2.2" \
+    && python -m pip install "paddlex[base]==3.8.0" \
+    && python -c "import platform, paddle, paddlex; assert platform.machine() in ('aarch64', 'arm64'), platform.machine(); print('arch=', platform.machine()); print('paddle=', paddle.__version__); print('paddlex=', paddlex.__version__ if hasattr(paddlex, '__version__') else 'import-ok')"
+
+WORKDIR /workspace
+CMD ["/bin/bash"]
