@@ -1,0 +1,36 @@
+name: Pull PaddleX PaddleX 3.7 CPU ARM64 image
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pull-and-export:
+    name: Pull ARM64 image and export Docker archive
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Pull linux/arm64/v8 image
+        shell: bash
+        run: |
+          set -euo pipefail
+          IMAGE="paddlex/paddlex:3.7-cpu"
+          docker pull --platform linux/arm64/v8 "$IMAGE"
+          docker image inspect "$IMAGE" --format 'Image={{.RepoTags}} Architecture={{.Architecture}} OS={{.Os}}'
+          test "$(docker image inspect "$IMAGE" --format '{{.Architecture}}')" = "arm64"
+          docker save "$IMAGE" -o /tmp/paddlex-paddlex_3.7-cpu_linux-arm64-v8.tar
+          ls -lh /tmp/paddlex-paddlex_3.7-cpu_linux-arm64-v8.tar
+          sha256sum /tmp/paddlex-paddlex_3.7-cpu_linux-arm64-v8.tar
+
+      - name: Upload Docker image archive
+        uses: actions/upload-artifact@v4
+        with:
+          name: paddlex-paddlex-3.7-cpu-linux-arm64-v8
+          path: /tmp/paddlex-paddlex_3.7-cpu_linux-arm64-v8.tar
+          compression-level: 0
+          retention-days: 14
